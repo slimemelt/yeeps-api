@@ -3,6 +3,7 @@ export const SITES = ["ch", "ds"];
 export const MAX_CONTENT_BYTES = 600_000;
 
 const ENTRY_TYPES = new Set(["show", "heading", "recap"]);
+const LINEUP_TYPES = new Set(["heading", "name"]);
 const isText = (value, max) => typeof value === "string" && value.length <= max;
 
 const isImageUrl = (value) => isText(value, 500) && (/^assets\/img\/[\w./-]+$/.test(value) || /^https:\/\/[^\s"'<>]+$/.test(value));
@@ -44,6 +45,7 @@ export function validateContent(data) {
   if (!Array.isArray(schedule) || schedule.length > 200) fail("schedule must be a list of at most 200");
   if (!Array.isArray(shows) || shows.length > 50) fail("shows must be a list of at most 50");
   if (!Array.isArray(posts) || posts.length > 200) fail("posts must be a list of at most 200");
+  if (data.lineup !== undefined && (!Array.isArray(data.lineup) || data.lineup.length > 500)) fail("lineup must be a list of at most 500");
   if (!settings || typeof settings !== "object") fail("settings are missing");
 
   const clean = {
@@ -73,6 +75,13 @@ export function validateContent(data) {
     posts: cleanPosts(posts),
     settings: {},
   };
+  if (data.lineup) {
+    clean.lineup = data.lineup.map((e) => {
+      if (!LINEUP_TYPES.has(e?.type)) fail("unknown lineup entry type");
+      if (e.type === "heading") return { type: "heading", text: isText(e.text, 200) ? e.text : "" };
+      return { type: "name", name: isText(e.name, 200) ? e.name : "", upcoming: e.upcoming === true };
+    });
+  }
   for (const key of ["date", "tz", "notes", "closing"]) {
     clean.settings[key] = isText(settings[key], 500) ? settings[key] : "";
   }

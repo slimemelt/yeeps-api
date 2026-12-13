@@ -72,3 +72,15 @@ test("posts are cleaned and bad ones are rejected", () => {
 test("content without posts still works", () => {
   assert.deepEqual(validateContent(valid()).posts, []);
 });
+
+test("lineup is cleaned and kept only when sent", () => {
+  assert.equal("lineup" in validateContent(valid()), false);
+  const data = valid();
+  data.lineup = [{ type: "heading", text: "Creators", extra: 1 }, { type: "name", name: "Onion_yeep", upcoming: "yes" }];
+  assert.deepEqual(validateContent(data).lineup, [
+    { type: "heading", text: "Creators" },
+    { type: "name", name: "Onion_yeep", upcoming: false },
+  ]);
+  data.lineup = [{ type: "script" }];
+  assert.throws(() => validateContent(data), /lineup entry/);
+});

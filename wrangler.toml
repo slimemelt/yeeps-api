@@ -11,11 +11,10 @@ ALLOWED_ORIGINS = "https://yeeps.bloomnetworks.net"
 binding = "CONTENT"
 id = "7eb121b9aa8540daa6b6c0277be398dc"
 
-
-[[durable_objects.bindings]]
-name = "VIEWERS"
-class_name = "Viewers"
-
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Viewers"]
+
+[[migrations]]
+tag = "v2"
+deleted_classes = ["Viewers"]

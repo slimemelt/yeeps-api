@@ -3,8 +3,6 @@ import { COOKIE_NAME, createSession, hashPassword, readCookie, sessionCookie, ve
 import { corsHeaders, error, isTrustedOrigin, json } from "./http.js";
 import { validateRedirects, withBuiltIns } from "./redirects.js";
 
-export { Viewers } from "./viewers.js";
-
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 const IMAGE_TYPES = new Set(["image/webp", "image/png", "image/jpeg"]);
 const LOGIN_ATTEMPTS = 8;
@@ -157,17 +155,16 @@ async function readImage(key, env) {
   });
 }
 
-async function countViewer(request, env, cors) {
-  let id, leave;
-  try {
-    ({ id, leave } = JSON.parse(await request.text()));
-  } catch {
-    return error(400, "invalid request", cors);
-  }
-  if (typeof id !== "string" || !/^[\w-]{8,64}$/.test(id)) return error(400, "invalid viewer", cors);
-  const room = env.VIEWERS.get(env.VIEWERS.idFromName("ch"));
-  const answer = await room.fetch("https://viewers/", { method: "POST", body: JSON.stringify({ id, leave: leave === true }) });
-  return json(await answer.json(), 200, { ...cors, "Cache-Control": "no-store" });
+const MIST_CHANNEL = "https://api.mistlive.tv/api/v1.5/channel/yeeps";
+
+async function readViewers() {
+  const answer = await fetch(MIST_CHANNEL, { cf: { cacheTtl: 15, cacheEverything: true } });
+  if (!answer.ok) return error(502, "mist live did not answer", { "Access-Control-Allow-Origin": "*" });
+  const { online, viewership } = await answer.json();
+  return json({ online: online === true, count: Number(viewership) || 0 }, 200, {
+    "Cache-Control": "public, max-age=15",
+    "Access-Control-Allow-Origin": "*",
+  });
 }
 
 async function route(request, env, cors) {
@@ -179,13 +176,13 @@ async function route(request, env, cors) {
   if (media && request.method === "GET") return readImage(media[1], env);
 
   if (pathname === "/redirects" && request.method === "GET") return readRedirects(env);
+  if (pathname === "/viewers" && request.method === "GET") return readViewers();
 
   if (request.method !== "GET" && !isTrustedOrigin(request, env)) return error(403, "origin not allowed", cors);
 
   const content = pathname.match(/^\/content\/(\w+)$/);
   if (content && !SITES.includes(content[1])) return error(404, "unknown site", cors);
 
-  if (pathname === "/viewers" && request.method === "POST") return countViewer(request, env, cors);
   if (pathname === "/session" && request.method === "GET") return json({ admin: await isAdmin(request, env) }, 200, cors);
   if (pathname === "/login" && request.method === "POST") return login(request, env, cors);
   if (pathname === "/logout" && request.method === "POST") {

@@ -209,3 +209,18 @@ test("the Discord short link is built in and a saved one overrides it", async ()
   await call(env, "/redirects", { method: "PUT", headers: { Cookie: cookie }, body });
   assert.equal((await find()).url, "https://discord.gg/other");
 });
+
+test("viewers are counted while they keep checking in", async () => {
+  const { Viewers } = await import("../src/index.js");
+  const room = new Viewers();
+  const env = { ...(await setup()), VIEWERS: { idFromName: () => "ch", get: () => ({ fetch: (url, init) => room.fetch(new Request(url, init)) }) } };
+  const ping = async (body) => (await call(env, "/viewers", { method: "POST", body: JSON.stringify(body) })).json();
+  assert.deepEqual(await ping({ id: "viewer-one" }), { count: 1 });
+  assert.deepEqual(await ping({ id: "viewer-two" }), { count: 2 });
+  assert.deepEqual(await ping({ id: "viewer-one" }), { count: 2 });
+  assert.deepEqual(await ping({ id: "viewer-one", leave: true }), { count: 1 });
+  const bad = await call(env, "/viewers", { method: "POST", body: JSON.stringify({ id: "x" }) });
+  assert.equal(bad.status, 400);
+  const stranger = await worker.fetch(new Request("https://api.bloomnetworks.net/viewers", { method: "POST", body: JSON.stringify({ id: "viewer-three" }), headers: { Origin: "https://evil.example" } }), env);
+  assert.equal(stranger.status, 403);
+});
